@@ -9,6 +9,7 @@ import { isAllowedPreviewFile } from './preview.mjs';
 import { validateDirectoryNames } from './directory-names.mjs';
 
 const { messages, detectLanguage } = createRequire(import.meta.url)('../locales.js');
+const calc = createRequire(import.meta.url)('../calc.js');
 const read = file => readFileSync(file,'utf8').replaceAll('\r\n','\n');
 
 test('manual update instructions require a visible update control', () => {
@@ -19,17 +20,69 @@ test('manual update instructions require a visible update control', () => {
   assert.doesNotMatch(read('offline.html'), /data-text="(?:updates|browserUpdates|downloadHelp)"/);
 });
 
-test('18 languages, complete labels and primary language fallback', () => {
-  assert.equal(Object.keys(messages).length,18);
-  for (const [lang, t] of Object.entries(messages)) {
-    assert.equal(detectLanguage([lang]),lang);
-    for (const field of Object.keys(messages.en)) assert.ok(t[field]?.trim(),lang+' '+field);
-    for (const [,field] of read('index.html').matchAll(/data-text="([^"]+)"/g)) assert.ok(t[field],field);
-  }
-  assert.equal(detectLanguage(['pl-PL','pt-BR']),'en');
-  assert.equal(detectLanguage(['zh-Hant-CN']),'zh-TW');
-  assert.equal(detectLanguage(['zh-Hans-HK']),'zh-CN');
-  assert.equal(detectLanguage([], 'fr-CA'),'fr');
+test('(A)-class IE-only single-language [en], R127 hidden #language, and fallback', () => {
+  assert.deepEqual(Object.keys(messages), ['en']);
+  assert.equal(detectLanguage(['en-IE']), 'en');
+  assert.equal(detectLanguage(['pl-PL', 'ga-IE']), 'en');
+  assert.equal(detectLanguage(['zh-Hant-TW']), 'en');
+  assert.equal(detectLanguage([], 'en-GB'), 'en');
+  const t = messages.en;
+  for (const field of Object.keys(t)) assert.ok(t[field]?.trim(), 'en ' + field);
+  for (const [, field] of read('index.html').matchAll(/data-text="([^"]+)"/g)) assert.ok(t[field], field);
+  assert.doesNotMatch(read('index.html'), /id="language"/, 'R127: single-language app must omit #language');
+  assert.match(read('index.html'), /data-region="IE"/, 'R130: (A)-class app must declare data-region="IE"');
+});
+
+test('LAW_META, age-related relief caps, EUR 115k cap, SRCOP split, and UTC reviewDue check', () => {
+  assert.equal(calc.LAW_META.region, 'IE');
+  assert.equal(calc.LAW_META.taxYear, '2025-2026');
+  assert.ok(calc.LAW_META.effectiveFrom && calc.LAW_META.reviewDue && calc.LAW_META.authority && calc.LAW_META.officialUrl);
+
+  // Date.UTC reviewDue check: before vs on/after 2027-01-01
+  assert.equal(calc.isReviewDueExpired(Date.UTC(2026, 11, 27)), false);
+  assert.equal(calc.isReviewDueExpired(Date.UTC(2027, 0, 1)), true);
+
+  // Default mid-career example: EUR 75,000, 30-39 (20%), 40% PAYE, EUR 10,000 planned
+  const mid = calc.evaluatePension({ salaryEur: 75_000, ageBracket: '30-39', payeMode: '40', contribEur: 10_000 }, Date.UTC(2026, 5, 1));
+  assert.equal(mid.maxReliefCents, 1_500_000);
+  assert.equal(mid.relievablePlannedCents, 1_000_000);
+  assert.equal(mid.taxSavedCents, 400_000);
+  assert.equal(mid.netCostCents, 600_000);
+  assert.equal(mid.taxSavedCents + mid.netCostCents, mid.plannedCents);
+  assert.equal(mid.headroomAfterPlannedCents, 500_000);
+
+  // Earnings cap EUR 115,000 + over-cap conservation
+  const high = calc.evaluatePension({ salaryEur: 150_000, ageBracket: '40-49', payeMode: '40', contribEur: 32_000 });
+  assert.equal(high.isEarningsCapped, true);
+  assert.equal(high.cappedEarningsCents, 11_500_000);
+  assert.equal(high.maxReliefCents, 2_875_000); // 25% of 115,000 = 28,750
+  assert.equal(high.relievablePlannedCents, 2_875_000);
+  assert.equal(high.excessCents, 325_000); // 3,250 excess
+  assert.equal(high.relievablePlannedCents + high.excessCents, high.plannedCents);
+  assert.equal(high.taxSavedCents, 1_150_000); // 40% of 28,750 = 11,500
+  assert.equal(high.taxSavedCents + high.netCostCents, high.plannedCents);
+
+  // 60+ ceiling (40% of 115k = 46,000) & Employer exclusion & Prior YTD
+  const senior = calc.evaluatePension({ salaryEur: 140_000, ageBracket: '60p', payeMode: '40', contribEur: 40_000, ytdPaidEur: 10_000, employerEur: 12_000 });
+  assert.equal(senior.maxReliefCents, 4_600_000);
+  assert.equal(senior.remainingCapBeforePlannedCents, 3_600_000);
+  assert.equal(senior.relievablePlannedCents, 3_600_000);
+  assert.equal(senior.excessCents, 400_000);
+  assert.equal(senior.totalIntoPensionCents, 6_200_000); // 40k + 10k + 12k employer
+
+  // SRCOP split straddling 40% and 20% bands: salary 50k, SRCOP 44k -> 6k in 40% band, rest in 20% band
+  const split = calc.evaluatePension({ salaryEur: 50_000, ageBracket: '40-49', payeMode: 'split', srcopEur: 44_000, contribEur: 10_000 });
+  assert.equal(split.maxReliefCents, 1_250_000);
+  assert.equal(split.band40RelievedCents, 600_000); // 6,000 at 40% = 2,400
+  assert.equal(split.band20RelievedCents, 400_000); // 4,000 at 20% = 800
+  assert.equal(split.taxSavedCents, 320_000); // 3,200 total saved
+  assert.equal(split.netCostCents, 680_000);
+  assert.equal(split.monthlyGrossCents, split.monthlyTaxSavedCents + split.monthlyNetCostCents);
+
+  // Zero & negative clamping
+  const zero = calc.evaluatePension({ salaryEur: -100, contribEur: NaN });
+  assert.equal(zero.salaryCents, 0);
+  assert.equal(zero.maxReliefCents, 0);
 });
 
 test('one portable file with same version and full license', () => {
@@ -107,9 +160,7 @@ test('Help distinguishes browser and installed updates from fixed offline files'
     assert.ok(t.updates.includes(t.checkUpdate) && t.downloadHelp.includes('HTML'));
     assert.ok(t.updates && t.browserUpdates && t.updates !== t.browserUpdates && t.fixedVersion.includes('HTML'));
   }
-  assert.equal(messages['zh-TW'].checkUpdate,'檢查更新並安裝');
   assert.match(page, /<dialog\b(?:(?!<\/dialog>)[\s\S])*id="update"/);
-  assert.match(messages['zh-TW'].fixedVersion, /即使連網也不會自動更新/);
 });
 
 test('a download keeps the blank HTML for the displayed release', async () => {
@@ -166,21 +217,20 @@ test('opening and worker replacement keep the installed release until a manual r
   assert.equal(installed,3);
 });
 
-test('only a click checks for updates and work in progress prevents a reload', async () => {
-  for (const busy of [false,true]) {
+test('only a click checks for updates and reloads only when dialog is open', async () => {
+  for (const dialogOpen of [true, false]) {
     let checks = 0, reloads = 0;
     const hint = {dataset:{text:"browserUpdates"}};
-    const elements = {update:{}, updateStatus:{dataset:{}}, language:{addEventListener(){}},
-      trash:{disabled:!busy}, undo:{disabled:true}};
+    const elements = {update:{}, updateStatus:{dataset:{}}, language:{addEventListener(){}}};
     const document = {documentElement:{lang:'en'}, visibilityState:'visible',
-      getElementById:id => elements[id], querySelector:q => q==='[data-text="browserUpdates"]' ? hint : q==='dialog' ? {open:true} : null};
+      getElementById:id => elements[id], querySelector:q => q==='[data-text="browserUpdates"]' ? hint : q==='dialog' ? {open:dialogOpen} : null};
     const active = {postMessage(message,[port]) {
       assert.equal(message,'check-and-update');
       checks++;
       port.postMessage(10);
     }};
     const navigator = {standalone:true,serviceWorker:{controller:active,register:async () => ({}), ready:Promise.resolve({active})}};
-    runInNewContext(read('site.js'), {document, navigator, messages, RELEASE:'v009', count:busy ? 1 : 0,
+    runInNewContext(read('site.js'), {document, navigator, messages, RELEASE:'v009',
       matchLanguage:() => null, URLSearchParams, MessageChannel, setTimeout, clearTimeout,
       location:{protocol:'https:', search:'', reload:() => reloads++}});
     assert.equal(hint.dataset.text,'updates');
@@ -188,7 +238,7 @@ test('only a click checks for updates and work in progress prevents a reload', a
     assert.equal(checks,0);
     await elements.update.onclick();
     assert.equal(checks,1);
-    assert.equal(reloads,busy ? 0 : 1);
+    assert.equal(reloads,dialogOpen ? 1 : 0);
     assert.equal(elements.updateStatus.textContent,messages.en.updated);
   }
 });
@@ -200,13 +250,11 @@ test('reserve extra space below the top inset', () => {
   assert.match(css, /--top-gap:\s*[1-9]\d*px/);
 });
 
-test('localized public directory names', t => {
+test('localized public directory names cover all 18 languages', () => {
   const names = JSON.parse(read('tools/directory-names.json'));
-  assert.deepEqual(Object.keys(names).sort(), Object.keys(messages).sort());
-  if (Object.values(names).every(name => name === '')) {
-    return t.skip('Starter only. Fill all 18 names in tools/directory-names.json before publishing.');
-  }
-  validateDirectoryNames(names);
+  assert.deepEqual(Object.keys(names).sort(),
+    'en zh-TW zh-CN ja ko es pt fr de it ru tr ar hi bn id vi th'.split(' ').sort());
+  validateDirectoryNames(names, 'ie-pension-relief');
 });
 
 test('browser launches advance independently from installed windows, including offline retries',async()=>{

@@ -1,6 +1,6 @@
 {
-  "name": "ie-pension-relief",
-  "short_name": "ie-pension-relief",
+  "name": "IE Pension Tax Relief",
+  "short_name": "IE Pension Relief",
   "lang": "en",
   "start_url": "./",
   "scope": "./",

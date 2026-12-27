@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-region="IE">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="author" content="TaiOne">
   <meta name="theme-color" content="#f5f3ec">
-  <meta name="description" content="ie-pension-relief — a simple offline counter for phones, tablets and desktops.">
+  <meta name="description" content="Calculate Ireland Revenue age-related pension tax relief limits (15%–40%, €115,000 earnings cap) at 20%/40% PAYE rates. 100% local &amp; offline.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="ie-pension-relief">
-  <meta property="og:description" content="ie-pension-relief — a simple offline counter for phones, tablets and desktops.">
-  <title>ie-pension-relief</title>
+  <meta property="og:title" content="IE Pension Tax Relief">
+  <meta property="og:description" content="Ireland Revenue age-related pension contribution relief limits (15%–40%, €115k cap) at 20%/40% PAYE rate. Local &amp; A4 printable.">
+  <title>IE Pension Tax Relief</title>
   <!-- web:head -->
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/app-192.png">
@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
   <script defer src="./locales.js"></script>
+  <script defer src="./calc.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./site.js"></script>
   <script defer src="./download.js"></script>
@@ -25,28 +26,262 @@
 </head>
 <body>
   <main>
-    <header>
-      <strong dir="ltr">ie-pension-relief</strong>
-      <small id="version" dir="ltr"></small>
-      <button id="help" aria-label="Help" aria-haspopup="dialog">?</button>
+    <header class="app-header">
+      <div class="brand">
+        <div class="title-row">
+          <strong id="appTitle" data-text="appTitle">IE Pension Tax Relief</strong>
+          <span class="region-badge" data-text="regionBadge">IE Only</span>
+        </div>
+        <span class="ver-wrap" dir="ltr">
+          <small id="version"></small>
+          <small class="beta-tag">· Beta</small>
+          <small class="byline">by TaiOne</small>
+        </span>
+      </div>
+      <button id="help" type="button" aria-label="Help &amp; Revenue Rules" aria-haspopup="dialog">?</button>
     </header>
-    <output id="value" dir="ltr">0</output>
-    <section dir="ltr">
-      <button id="subtract" aria-label="−1">−</button>
-      <button id="add" aria-label="+1">+</button>
-    </section>
-    <button id="reset" data-text="clear">Clear</button>
+
+    <div id="reviewWarning" class="review-warning" role="status" hidden>
+      <svg class="warn-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9L1.8 18.5a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+      <span id="reviewWarningText" data-text="reviewWarning">Tax rules shown are for 2025–2026 (review date reached). Please verify latest Revenue Ireland thresholds before filing; calculation remains open.</span>
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button id="tabCalc" type="button" role="tab" aria-selected="true" aria-controls="panelInputs" data-text="tabCalc">Calculator</button>
+      <button id="tabSummary" type="button" role="tab" aria-selected="false" aria-controls="panelSummary" data-text="tabSummary">Summary &amp; A4</button>
+    </nav>
+
+    <div id="mobileLiveBar" class="mobile-live-bar" aria-live="polite">
+      <div class="mlb-item">
+        <span>Max Cap</span>
+        <strong id="mlbCap" class="num" dir="ltr">€15,000</strong>
+      </div>
+      <div class="mlb-item">
+        <span>Tax Saved</span>
+        <strong id="mlbSaved" class="num accent-text" dir="ltr">€4,000</strong>
+      </div>
+      <div class="mlb-item">
+        <span>Net Cost</span>
+        <strong id="mlbNet" class="num" dir="ltr">€6,000</strong>
+      </div>
+    </div>
+
+    <div class="workspace">
+      <section id="panelInputs" class="panel is-active" aria-labelledby="tabCalc">
+        <div class="card controls-card">
+          <div class="field">
+            <span class="label" data-text="presetsLabel">Quick scenarios</span>
+            <div class="preset-row" role="group" aria-label="Quick scenarios">
+              <button type="button" class="preset-btn" data-preset="grad" data-text="presetGrad">Grad €40k (&lt;30)</button>
+              <button type="button" class="preset-btn" data-preset="mid" data-text="presetMid">Mid €75k (30s)</button>
+              <button type="button" class="preset-btn" data-preset="cap" data-text="presetCap">Capped €130k (40s)</button>
+              <button type="button" class="preset-btn" data-preset="pre" data-text="presetPre">Pre-Retire €95k (55+)</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="label-row">
+              <label for="salaryInput" class="label" data-text="salaryLabel">Gross Annual Earnings (€)</label>
+              <span id="salaryPctChip" class="mini-pill num" dir="ltr">Cap: €115,000</span>
+            </div>
+            <div class="stepper">
+              <button id="salaryDown" type="button" aria-label="Decrease earnings by €5,000">−5k</button>
+              <input id="salaryInput" type="number" size="1" inputmode="decimal" min="0" max="1000000" step="1000" value="75000" dir="ltr">
+              <button id="salaryUp" type="button" aria-label="Increase earnings by €5,000">+5k</button>
+            </div>
+            <small id="salaryCapNote" class="hint-sub" data-text="salaryCapNoteOff">Below Revenue €115,000 earnings cap (100% of salary counts).</small>
+          </div>
+
+          <div class="field">
+            <span class="label" data-text="ageLabel">Age reached at any time in tax year</span>
+            <div class="age-grid" role="group" aria-label="Age bracket">
+              <button type="button" class="seg-btn" data-age="u30" aria-pressed="false">
+                <strong class="num">15%</strong>
+                <small>Under 30</small>
+              </button>
+              <button type="button" class="seg-btn" data-age="30-39" aria-pressed="true">
+                <strong class="num">20%</strong>
+                <small>30 – 39</small>
+              </button>
+              <button type="button" class="seg-btn" data-age="40-49" aria-pressed="false">
+                <strong class="num">25%</strong>
+                <small>40 – 49</small>
+              </button>
+              <button type="button" class="seg-btn" data-age="50-54" aria-pressed="false">
+                <strong class="num">30%</strong>
+                <small>50 – 54</small>
+              </button>
+              <button type="button" class="seg-btn" data-age="55-59" aria-pressed="false">
+                <strong class="num">35%</strong>
+                <small>55 – 59</small>
+              </button>
+              <button type="button" class="seg-btn" data-age="60p" aria-pressed="false">
+                <strong class="num">40%</strong>
+                <small>60 or over</small>
+              </button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="label" data-text="payeLabel">Marginal PAYE income tax rate</span>
+            <div class="paye-row" role="group" aria-label="Marginal PAYE rate">
+              <button type="button" class="paye-btn" data-paye="40" aria-pressed="true" data-text="paye40">40% Higher</button>
+              <button type="button" class="paye-btn" data-paye="20" aria-pressed="false" data-text="paye20">20% Standard</button>
+              <button type="button" class="paye-btn" data-paye="split" aria-pressed="false" data-text="payeSplit">SRCOP Split</button>
+            </div>
+            <div class="srcop-sub" id="srcopField" hidden>
+              <div class="label-row">
+                <label for="srcopInput" class="label" data-text="srcopLabel">PAYE Standard Rate Cut-Off Point (€)</label>
+                <div class="mini-chips">
+                  <button id="srcopSingleBtn" type="button" class="mini-btn" data-text="srcopSingleBtn">€44k Single</button>
+                  <button id="srcopMarriedBtn" type="button" class="mini-btn" data-text="srcopMarriedBtn">€53k Married (1 inc.)</button>
+                </div>
+              </div>
+              <input id="srcopInput" type="number" size="1" inputmode="decimal" min="0" max="200000" step="500" value="44000" dir="ltr">
+              <small id="srcopSplitHint" class="hint-sub num" dir="ltr"></small>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="label-row">
+              <label for="contribInput" class="label" data-text="contribLabel">Planned Contribution (€/yr)</label>
+              <button id="matchMaxBtn" type="button" class="inline-chip-btn" data-text="matchMaxBtn">Match Max Cap</button>
+            </div>
+            <div class="stepper">
+              <button id="contribDown" type="button" aria-label="Decrease contribution by €500">−500</button>
+              <input id="contribInput" type="number" size="1" inputmode="decimal" min="0" max="1000000" step="250" value="10000" dir="ltr">
+              <button id="contribUp" type="button" aria-label="Increase contribution by €500">+500</button>
+            </div>
+            <small id="contribMeta" class="hint-sub num" dir="ltr">13.3% of salary · €5,000 remaining headroom</small>
+          </div>
+
+          <details id="advancedBox" class="adv-details">
+            <summary data-text="advancedSummary">Prior YTD &amp; Employer Match (Exceptions)</summary>
+            <div class="adv-body">
+              <div class="field">
+                <label for="ytdInput" class="label" data-text="ytdLabel">Personal / AVC already paid this year (€)</label>
+                <input id="ytdInput" type="number" size="1" inputmode="decimal" min="0" max="1000000" step="250" value="0" dir="ltr">
+              </div>
+
+              <div class="field">
+                <label for="employerInput" class="label" data-text="employerLabel">Employer contribution (€ — excluded from limit)</label>
+                <input id="employerInput" type="number" size="1" inputmode="decimal" min="0" max="1000000" step="250" value="0" dir="ltr">
+                <small class="hint-sub" data-text="employerHint">Employer contributions do not reduce your age-related personal relief cap.</small>
+              </div>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section id="panelSummary" class="panel right-col" aria-labelledby="tabSummary">
+        <div class="print-header">
+          <h1 data-text="printHeading">Ireland Pension Tax Relief Summary</h1>
+          <p data-text="printSub">Tax Year 2025–2026 · Revenue Commissioners Age-Related Limits (€115,000 Earnings Cap)</p>
+        </div>
+
+        <div class="card hero-card" aria-live="polite">
+          <div class="hero-head">
+            <span id="heroBracketLabel" class="label">Age 30–39 (20% cap) · 40% PAYE</span>
+            <span id="statusPill" class="status-pill" data-text="statusWithin">Within Revenue Limit</span>
+          </div>
+
+          <div class="hero-kpis">
+            <div class="kpi-main">
+              <span class="kpi-label" data-text="heroTaxSavedLabel">PAYE Tax Relief Saved</span>
+              <output id="heroSaved" class="kpi-value accent-text num" dir="ltr">€4,000</output>
+            </div>
+            <div class="kpi-side">
+              <span class="kpi-label" data-text="heroNetCostLabel">Net Out-of-Pocket Cost</span>
+              <strong id="heroNetCost" class="kpi-subval num" dir="ltr">€6,000</strong>
+            </div>
+          </div>
+
+          <div class="meter-box">
+            <div class="meter-labels">
+              <span data-text="meterTitle">Annual Personal Relief Utilisation</span>
+              <strong id="meterText" class="num" dir="ltr">€10,000 / €15,000</strong>
+            </div>
+            <div class="bar-track" aria-hidden="true">
+              <div id="capBarYtd" class="bar-ytd"></div>
+              <div id="capBarPlan" class="bar-plan"></div>
+            </div>
+          </div>
+
+          <div class="breakdown-grid">
+            <div class="bd-cell">
+              <span data-text="bdCap">Max Relief Cap</span>
+              <strong id="bdCapVal" class="num" dir="ltr">€15,000</strong>
+            </div>
+            <div class="bd-cell">
+              <span data-text="bdRelievable">Relievable Amount</span>
+              <strong id="bdRelievableVal" class="num" dir="ltr">€10,000</strong>
+            </div>
+            <div class="bd-cell">
+              <span data-text="bdMonthly">Monthly Gross / Net</span>
+              <strong id="bdMonthlyVal" class="num" dir="ltr">€833 / €500</strong>
+            </div>
+            <div class="bd-cell">
+              <span data-text="bdTotalPot">Total Into Pension</span>
+              <strong id="bdTotalPotVal" class="num accent-text" dir="ltr">€10,000</strong>
+            </div>
+          </div>
+
+          <p id="excessBanner" class="excess-banner" hidden></p>
+          <p class="prsi-note" data-text="prsiUscNote">Employee pension relief reduces PAYE income tax only; PRSI &amp; USC still apply.</p>
+        </div>
+
+        <div class="card table-card">
+          <h2 class="card-subtitle" data-text="tableTitle">Revenue Age-Related Relief Limits (2025–2026)</h2>
+          <div class="table-wrap">
+            <table class="limits-table">
+              <thead>
+                <tr>
+                  <th scope="col" data-text="colAge">Age Bracket</th>
+                  <th scope="col" class="num" data-text="colRate">Max %</th>
+                  <th scope="col" class="num" data-text="colSalaryMax">Your Limit</th>
+                  <th scope="col" class="num" data-text="colCapMax">At €115k Cap</th>
+                </tr>
+              </thead>
+              <tbody id="limitsBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="action-row">
+          <button id="copySummary" type="button" class="btn-primary">
+            <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span data-text="copySummary">Copy summary</span>
+          </button>
+          <button id="printBtn" type="button" class="btn-secondary">
+            <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            <span data-text="printA4">Print / A4</span>
+          </button>
+          <button id="resetBtn" type="button" class="btn-ghost" data-text="reset">Reset</button>
+        </div>
+
+        <p id="disclaimerShort" class="disclaimer" data-text="disclaimerShort">Local estimate only (Ireland Revenue 2025–2026 rules). Not formal tax, pension, or legal advice.</p>
+      </section>
+    </div>
   </main>
+
   <dialog aria-labelledby="guide">
     <form method="dialog">
-      <h2 id="guide" data-text="help">Help</h2>
+      <h2 id="guide" data-text="help">Help &amp; Revenue Rules</h2>
       <button id="close" aria-label="Close">×</button>
     </form>
-    <div class="lang-row">
-      <label for="language" data-text="language">Language</label>
-      <select id="language" aria-label="Language"></select>
-    </div>
     <button id="share" type="button" data-text="share">Share</button>
+
+    <section class="help-section">
+      <h3 data-text="rulesHeading">Ireland Revenue 2025–2026 Rules</h3>
+      <p data-text="rulesBody1"></p>
+      <p data-text="rulesBody2"></p>
+    </section>
+
+    <section class="help-section">
+      <h3 data-text="regionHeading">Applicable Region &amp; Disclaimer</h3>
+      <p data-text="regionNotice"></p>
+    </section>
+
     <!-- web:install -->
     <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
     <p data-text="browserUpdates"></p>
@@ -68,6 +303,7 @@
     <h3>Android</h3>
     <p data-text="installAndroid"></p>
     <!-- /web:install -->
+
     <footer>
       <p data-text="author"></p>
       <div class="footer-links">
@@ -77,6 +313,10 @@
       </div>
     </footer>
   </dialog>
-  <div id="toast" popover="manual" role="status" aria-live="polite"></div>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="undoBtn" type="button" hidden data-text="undo">Undo</button>
+  </div>
 </body>
 </html>
