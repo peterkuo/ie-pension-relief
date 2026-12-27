@@ -51,3 +51,11 @@
 - **id**: Hitung offline batas keringanan pajak pensiun berdasarkan usia di Irlandia (15%–40%, batas €115.000) dan penghematan PAYE.
 - **vi**: Tính ngoại tuyến hạn mức giảm thuế lương hưu theo độ tuổi tại Ireland (15%–40%, trần €115.000) và thuế PAYE tiết kiệm.
 - **th**: คำนวณเพดานลดหย่อนภาษีบำนาญตามช่วงอายุของไอร์แลนด์ (15%–40% เพดานรายได้ €115,000) และภาษีที่ประหยัดได้แบบออฟไลน์
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-27T14:44:20.382Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/ie-pension-relief（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/ie-pension-relief/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs ie-pension-relief --sync --queue` 投遞至 `webApps` 待合批收錄。
