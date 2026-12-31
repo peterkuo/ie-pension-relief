@@ -418,3 +418,37 @@ test('interactive controls with ids in index.html are wired in scripts', () => {
     assert.ok(wired, `Orphan <${tag} id="${id}"> in index.html is never referenced by any script`);
   }
 });
+
+test('single-engine calculator-kit oracles, strict rejection, and R114 storage continuity', () => {
+  const oracleDoc = JSON.parse(read('tools/oracles/index.json'));
+  const desc = JSON.parse(read('tools/calculator-kit/descriptor.json'));
+  assert.equal(desc.id, 'ie-pension-relief');
+  assert.equal(desc.privacy.share, 'none');
+  assert.equal(desc.privacy.allowSensitiveShare, false);
+
+  for (const oc of oracleDoc.cases) {
+    const res = calc.evaluateStrict(oc.input, { evaluationDate: '2026-06-01' });
+    assert.equal(res.actionsAllowed, true, `Oracle ${oc.id} rejected: ${res.reason}`);
+    for (const [k, want] of Object.entries(oc.expected)) {
+      const raw = res.snapshot.outputs[k];
+      const got = typeof raw === 'bigint' ? raw.toString() : raw;
+      assert.equal(got, want, `Oracle ${oc.id}.${k}`);
+    }
+  }
+
+  for (const bad of [{ salaryEur: '' }, { salaryEur: '-1' }, { salaryEur: '1.234' }, { salaryEur: '1000000.01' }, { contribEur: 'abc' }]) {
+    const res = calc.evaluateStrict({ salaryEur: '75000', ageBracket: '30-39', payeMode: '40', srcopEur: '44000', contribEur: '10000', ytdPaidEur: '0', employerEur: '0', ...bad });
+    assert.equal(res.actionsAllowed, false, `Expected strict rejection for ${JSON.stringify(bad)}`);
+    assert.equal(res.snapshot, null);
+  }
+
+  const appCode = read('app.js');
+  assert.match(appCode, /const stateKey = 'ie-pension-relief\.state\.v1';/);
+  assert.match(appCode, /\[data-preset\]/);
+  assert.match(appCode, /aria-pressed/);
+  assert.match(read('style.css'), /@media print[\s\S]*\[hidden\]\s*\{\s*display:\s*none\s*!important;/);
+  const sampleState = { salaryEur: 92500.5, ageBracket: '40-49', payeMode: 'split', srcopEur: 53000, contribEur: 18500.25, ytdPaidEur: 2000, employerEur: 5000, schemaVersion: 1 };
+  const loaded = calc.normalizeConfig(sampleState);
+  assert.deepEqual(loaded, { salaryEur: 92500.5, ageBracket: '40-49', payeMode: 'split', srcopEur: 53000, contribEur: 18500.25, ytdPaidEur: 2000, employerEur: 5000 });
+  assert.equal(calc.evaluatePension(loaded).engineVersion, '1.1.0');
+});

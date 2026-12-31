@@ -1,0 +1,572 @@
+{
+  "schemaVersion": "1.0.0",
+  "appId": "ie-pension-relief",
+  "cases": [
+    {
+      "id": "IE-PENSION-LAW-SPEC-CASE1",
+      "kind": "normal",
+      "origin": "official-example",
+      "ruleVersion": "ie-pension-2025-2026",
+      "sourceRefs": [
+        "IE-TCA1997-Part30",
+        "docs/LAW-SPEC.md#Case-1",
+        "Revenue-S1",
+        "CitizensInfo-S2"
+      ],
+      "input": {
+        "salaryEur": "50000",
+        "ageBracket": "u30",
+        "payeMode": "40",
+        "contribEur": "5000",
+        "ytdPaidEur": "0",
+        "employerEur": "0"
+      },
+      "expected": {
+        "maxReliefCents": "750000",
+        "relievablePlannedCents": "500000",
+        "taxSavedCents": "200000",
+        "netCostCents": "300000",
+        "isEarningsCapped": false
+      },
+      "derivation": [
+        "Age 28 (u30) -> 15% cap; EUR 50,000 <= EUR 115,000 cap -> max relief = 50,000 * 15% = EUR 7,500.00 (750,000 cents)",
+        "Planned EUR 5,000 <= EUR 7,500 -> fully relievable at 40% PAYE = EUR 2,000.00 (200,000 cents)",
+        "Net cost = 5,000 - 2,000 = EUR 3,000.00 (300,000 cents)"
+      ]
+    },
+    {
+      "id": "IE-PENSION-LAW-SPEC-CASE2",
+      "kind": "normal",
+      "origin": "official-example",
+      "ruleVersion": "ie-pension-2025-2026",
+      "sourceRefs": [
+        "IE-TCA1997-Part30",
+        "docs/LAW-SPEC.md#Case-2",
+        "Revenue-S1"
+      ],
+      "input": {
+        "salaryEur": "80000",
+        "ageBracket": "30-39",
+        "payeMode": "40",
+        "contribEur": "16000",
+        "ytdPaidEur": "0",
+        "employerEur": "0"
+      },
+      "expected": {
+        "maxReliefCents": "1600000",
+        "relievablePlannedCents": "1600000",
+        "excessCents": "0",
+        "headroomAfterPlannedCents": "0",
+        "taxSavedCents": "640000",
+        "netCostCents": "960000",
+        "isOverCap": false
+      },
+      "derivation": [
+        "Age 35 (30-39) -> 20% cap; EUR 80,000 * 20% = EUR 16,000.00 (1,600,000 cents)",
+        "Contribution EUR 16,000 exactly fills cap (0 excess, 0 remaining headroom)",
+        "PAYE 40% relief = 16,000 * 40% = EUR 6,400.00 (640,000 cents); net cost = EUR 9,600.00 (960,000 cents)"
+      ]
+    },
+    {
+      "id": "IE-PENSION-LAW-SPEC-CASE3",
+      "kind": "boundary",
+      "origin": "official-example",
+      "ruleVersion": "ie-pension-2025-2026",
+      "sourceRefs": [
+        "IE-TCA1997-Part30",
+        "docs/LAW-SPEC.md#Case-3",
+        "Revenue-S1"
+      ],
+      "input": {
+        "salaryEur": "140000",
+        "ageBracket": "40-49",
+        "payeMode": "40",
+        "contribEur": "30000",
+        "ytdPaidEur": "0",
+        "employerEur": "0"
+      },
+      "expected": {
+        "isEarningsCapped": true,
+        "cappedEarningsCents": "11500000",
+        "maxReliefCents": "2875000",
+        "relievablePlannedCents": "2875000",
+        "excessCents": "125000",
+        "taxSavedCents": "1150000",
+        "netCostCents": "1850000",
+        "isOverCap": true
+      },
+      "derivation": [
+        "EUR 140,000 exceeds EUR 115,000 earnings cap -> capped earnings = EUR 115,000.00",
+        "Age 45 (40-49) -> 25% of EUR 115,000 = EUR 28,750.00 (2,875,000 cents)",
+        "Contribution EUR 30,000 -> EUR 28,750 relievable, EUR 1,250 excess (0% relief)",
+        "PAYE 40% relief = 28,750 * 40% = EUR 11,500.00; net cost = 30,000 - 11,500 = EUR 18,500.00"
+      ]
+    },
+    {
+      "id": "IE-PENSION-LAW-SPEC-CASE4",
+      "kind": "normal",
+      "origin": "official-example",
+      "ruleVersion": "ie-pension-2025-2026",
+      "sourceRefs": [
+        "IE-TCA1997-Part30",
+        "docs/LAW-SPEC.md#Case-4",
+        "CitizensInfo-S2"
+      ],
+      "input": {
+        "salaryEur": "100000",
+        "ageBracket": "50-54",
+        "payeMode": "20",
+        "contribEur": "10000",
+        "ytdPaidEur": "0",
+        "employerEur": "0"
+      },
+      "expected": {
+        "maxReliefCents": "3000000",
+        "relievablePlannedCents": "1000000",
+        "taxSavedCents": "200000",
+        "netCostCents": "800000"
+      },
+      "derivation": [
+        "Age 52 (50-54) -> 30% of EUR 100,000 = EUR 30,000.00",
+        "Contribution EUR 10,000 at 20% standard PAYE -> relief = EUR 2,000.00; net cost = EUR 8,000.00"
+      ]
+    },
+    {
+      "id": "IE-PENSION-LAW-SPEC-CASE5",
+      "kind": "boundary",
+      "origin": "official-example",
+      "ruleVersion": "ie-pension-2025-2026",
+      "sourceRefs": [
+        "IE-TCA1997-Part30",
+        "docs/LAW-SPEC.md#Case-5",
+        "Revenue-S1"
+      ],
+      "input": {
+        "salaryEur": "120000",
+        "ageBracket": "60p",
+        "payeMode": "40",
+        "contribEur": "46000",
+        "ytdPaidEur": "0",
+        "employerEur": "0"
+      },
+      "expected": {
+        "isEarningsCapped": true,
+        "cappedEarningsCents": "11500000",
+        "maxReliefCents": "4600000",
+        "relievablePlannedCents": "4600000",
+        "excessCents": "0",
+        "taxSavedCents": "1840000",
+        "netCostCents": "2760000",
+        "isOverCap": false
+      },
+      "derivation": [
+        "EUR 120,000 capped at EUR 115,000; Age 62 (60+) -> 40% of EUR 115,000 = EUR 46,000.00",
+        "Contribution EUR 46,000 at 40% PAYE -> relief = EUR 18,400.00; net cost = EUR 27,600.00"
+      ]
+    },
+    {
+      "id": "IE-PENSION-DEFAULT-MID",
+      "kind": "normal",
+      "origin": "historical-regression",
+      "ruleVersion": "ie-pension-2025-2026",
+      "sourceRefs": [
+        "IE-TCA1997-Part30",
+        "ie-pension-relief/tools/verify.mjs"
+      ],
+      "input": {
+        "salaryEur": "75000",
+        "ageBracket": "30-39",
+        "payeMode": "40",
+        "contribEur": "10000",
+        "ytdPaidEur": "0",
+        "employerEur": "0"
+      },
+      "expected": {
+        "maxReliefCents": "1500000",
+        "relievablePlannedCents": "1000000",
+        "taxSavedCents": "400000",
+        "netCostCents": "600000",
+        "headroomAfterPlannedCents": "500000",
+        "monthlyGrossCents": "83333",
+        "monthlyTaxSavedCents": "33333",
+        "monthlyNetCostCents": "50000"
+      },
+      "derivation": [
+        "EUR 75,000 * 20% = EUR 15,000 cap; planned EUR 10,000 leaves EUR 5,000 headroom",
+        "PAYE 40% saved = EUR 4,000; net = EUR 6,000",
+        "Monthly: round(1,000,000 / 12) = 83,333c; saved = round(400,000 / 12) = 33,333c; net = 50,000c"
+      ]
+    },
+    {
+      "id": "IE-PENSION-SRCOP-SPLIT",
+      "kind": "boundary",
+      "origin": "historical-regression",
+      "ruleVersion": "ie-pension-2025-2026",
+      "sourceRefs": [
+        "IE-TCA1997-Part30",
+        "Revenue-S1",
+        "ie-pension-relief/tools/verify.mjs"
+      ],
+      "input": {
+        "salaryEur": "50000",
+        "ageBracket": "40-49",
+        "payeMode": "split",
+        "srcopEur": "44000",
+        "contribEur": "10000",
+        "ytdPaidEur": "0",
+        "employerEur": "0"
+      },
+      "expected": {
+        "maxReliefCents": "1250000",
+        "band40RelievedCents": "600000",
+        "band20RelievedCents": "400000",
+        "taxSavedCents": "320000",
+        "netCostCents": "680000"
+      },
+      "derivation": [
+        "Higher-rate band above EUR 44,000 SRCOP = 50,000 - 44,000 = EUR 6,000",
+        "EUR 6,000 relieved at 40% = EUR 2,400; remaining EUR 4,000 relieved at 20% = EUR 800",
+        "Total relief = EUR 3,200 (320,000 cents); net cost = EUR 6,800 (680,000 cents)"
+      ]
+    },
+    {
+      "id": "IE-PENSION-YTD-EMPLOYER-EXCLUSION",
+      "kind": "boundary",
+      "origin": "historical-regression",
+      "ruleVersion": "ie-pension-2025-2026",
+      "sourceRefs": [
+        "IE-TCA1997-Part30",
+        "Revenue-S1",
+        "ie-pension-relief/tools/verify.mjs"
+      ],
+      "input": {
+        "salaryEur": "140000",
+        "ageBracket": "60p",
+        "payeMode": "40",
+        "contribEur": "40000",
+        "ytdPaidEur": "10000",
+        "employerEur": "12000"
+      },
+      "expected": {
+        "maxReliefCents": "4600000",
+        "remainingCapBeforePlannedCents": "3600000",
+        "relievablePlannedCents": "3600000",
+        "excessCents": "400000",
+        "totalIntoPensionCents": "6200000",
+        "taxSavedCents": "1440000",
+        "netCostCents": "2560000",
+        "isOverCap": true
+      },
+      "derivation": [
+        "EUR 140k capped at EUR 115k; 60+ limit = 40% = EUR 46,000; prior YTD EUR 10,000 leaves EUR 36,000",
+        "Planned EUR 40,000 -> EUR 36,000 relievable at 40% (EUR 14,400 saved), EUR 4,000 excess",
+        "Employer EUR 12,000 excluded from cap -> total into pension = 10,000 + 40,000 + 12,000 = EUR 62,000"
+      ]
+    },
+    {
+      "id": "IE-PENSION-ROUNDING-HALF-UP",
+      "kind": "rounding-edge",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ie-pension-2025-2026",
+      "sourceRefs": [
+        "IE-TCA1997-Part30",
+        "docs/LAW-SPEC.md#Rounding"
+      ],
+      "input": {
+        "salaryEur": "50000.05",
+        "ageBracket": "u30",
+        "payeMode": "20",
+        "contribEur": "1000.03",
+        "ytdPaidEur": "0",
+        "employerEur": "0"
+      },
+      "expected": {
+        "maxReliefCents": "750001",
+        "taxSavedCents": "20001",
+        "netCostCents": "80002",
+        "monthlyGrossCents": "8334",
+        "monthlyTaxSavedCents": "1667",
+        "monthlyNetCostCents": "6667"
+      },
+      "derivation": [
+        "5,000,005c * 15 / 100 = 750,000.75c -> HALF_UP = 750,001c",
+        "100,003c * 20 / 100 = 20,000.6c -> HALF_UP = 20,001c; net = 100,003 - 20,001 = 80,002c",
+        "Monthly: 100,003 / 12 = 8,333.583c -> 8,334c; saved: 20,001 / 12 = 1,666.75c -> 1,667c; net = 6,667c"
+      ]
+    },
+    {
+      "id": "IE-PENSION-ZERO-SALARY",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ie-pension-2025-2026",
+      "sourceRefs": [
+        "IE-TCA1997-Part30",
+        "Revenue-S1"
+      ],
+      "input": {
+        "salaryEur": "0",
+        "ageBracket": "55-59",
+        "payeMode": "40",
+        "contribEur": "1000",
+        "ytdPaidEur": "0",
+        "employerEur": "0"
+      },
+      "expected": {
+        "maxReliefCents": "0",
+        "relievablePlannedCents": "0",
+        "excessCents": "100000",
+        "taxSavedCents": "0",
+        "netCostCents": "100000",
+        "capUtilizationBps": "10000",
+        "plannedPctOfSalaryBps": "0",
+        "isOverCap": true
+      },
+      "derivation": [
+        "EUR 0 relevant earnings -> max relief = EUR 0, entire EUR 1,000 contribution is excess (0% relief)",
+        "Zero-salary guard sets plannedPctOfSalaryBps = 0 without division-by-zero"
+      ]
+    },
+    {
+      "id": "IE-PENSION-YTD-EXCEEDS-CAP",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ie-pension-2025-2026",
+      "sourceRefs": [
+        "IE-TCA1997-Part30",
+        "Revenue-S1"
+      ],
+      "input": {
+        "salaryEur": "60000",
+        "ageBracket": "30-39",
+        "payeMode": "split",
+        "srcopEur": "44000",
+        "contribEur": "5000",
+        "ytdPaidEur": "15000",
+        "employerEur": "3000"
+      },
+      "expected": {
+        "maxReliefCents": "1200000",
+        "remainingCapBeforePlannedCents": "0",
+        "relievablePlannedCents": "0",
+        "excessCents": "500000",
+        "taxSavedCents": "0",
+        "netCostCents": "500000",
+        "totalIntoPensionCents": "2300000",
+        "isOverCap": true
+      },
+      "derivation": [
+        "Max relief = 60,000 * 20% = EUR 12,000; prior YTD EUR 15,000 already exhausts cap -> remaining EUR 0",
+        "Additional EUR 5,000 receives EUR 0 relief; total pot = 15,000 + 5,000 + 3,000 = EUR 23,000"
+      ]
+    }
+  ],
+  "r230Probes": {
+    "amount": {
+      "basis": "IE-PENSION-AMOUNT-001: EUR monetary inputs up to 1,000,000.00 in exact euro cents",
+      "digits": 2,
+      "decimal": ".",
+      "group": ",",
+      "allowGrouping": true,
+      "signed": false,
+      "empty": null,
+      "zero": 0,
+      "min": "0",
+      "max": "100000000",
+      "grouped": [
+        "1,000.50",
+        100050
+      ],
+      "extra": [
+        [
+          "115000",
+          11500000
+        ],
+        [
+          "115000.25",
+          11500025
+        ],
+        [
+          "1000000",
+          100000000
+        ],
+        [
+          "1000000.01",
+          null
+        ],
+        [
+          "1,00.50",
+          null
+        ]
+      ]
+    },
+    "fields": {
+      "salaryEurField": {
+        "basis": "IE-PENSION-FIELD-SALARY-001: Invalid salary retracts maxReliefCents and recovers cleanly",
+        "field": "salaryEur",
+        "outputId": "maxReliefCents",
+        "valid": [
+          "75000",
+          1500000
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-1",
+            null
+          ],
+          [
+            "1.234",
+            null
+          ],
+          [
+            "1000000.01",
+            null
+          ],
+          [
+            "0",
+            0
+          ],
+          [
+            "115000",
+            2300000
+          ],
+          [
+            "75000",
+            1500000
+          ]
+        ]
+      },
+      "contribEurField": {
+        "basis": "IE-PENSION-FIELD-CONTRIB-001: Invalid contribution retracts taxSavedCents and recovers cleanly",
+        "field": "contribEur",
+        "outputId": "taxSavedCents",
+        "valid": [
+          "10000",
+          400000
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-100",
+            null
+          ],
+          [
+            "abc",
+            null
+          ],
+          [
+            "1000000.01",
+            null
+          ],
+          [
+            "0",
+            0
+          ],
+          [
+            "15000",
+            600000
+          ],
+          [
+            "10000",
+            400000
+          ]
+        ]
+      }
+    },
+    "boundaries": {
+      "earningsCapBoundary": {
+        "basis": "IE-TCA1997-CAP-115K: Annual earnings capped at EUR 115,000 for age-related limits",
+        "field": "salaryEur",
+        "outputId": "maxReliefCents",
+        "before": [
+          {
+            "salaryEur": "114999",
+            "ageBracket": "30-39"
+          },
+          2299980
+        ],
+        "at": [
+          {
+            "salaryEur": "115000",
+            "ageBracket": "30-39"
+          },
+          2300000
+        ],
+        "after": [
+          {
+            "salaryEur": "115001",
+            "ageBracket": "30-39"
+          },
+          2300000
+        ]
+      },
+      "ageBracketBoundary": {
+        "basis": "IE-TCA1997-AGE-LIMITS: Age brackets transition from 15% (<30) to 20% (30-39) to 25% (40-49)",
+        "field": "ageBracket",
+        "outputId": "maxReliefCents",
+        "before": [
+          {
+            "salaryEur": "100000",
+            "ageBracket": "u30"
+          },
+          1500000
+        ],
+        "at": [
+          {
+            "salaryEur": "100000",
+            "ageBracket": "30-39"
+          },
+          2000000
+        ],
+        "after": [
+          {
+            "salaryEur": "100000",
+            "ageBracket": "40-49"
+          },
+          2500000
+        ]
+      },
+      "srcopSplitBoundary": {
+        "basis": "IE-PAYE-SRCOP-SPLIT: Contributions crossing EUR 44,000 SRCOP drop from 40% to 20% relief",
+        "field": "contribEur",
+        "outputId": "taxSavedCents",
+        "before": [
+          {
+            "salaryEur": "50000",
+            "ageBracket": "40-49",
+            "payeMode": "split",
+            "srcopEur": "44000",
+            "contribEur": "5999"
+          },
+          239960
+        ],
+        "at": [
+          {
+            "salaryEur": "50000",
+            "ageBracket": "40-49",
+            "payeMode": "split",
+            "srcopEur": "44000",
+            "contribEur": "6000"
+          },
+          240000
+        ],
+        "after": [
+          {
+            "salaryEur": "50000",
+            "ageBracket": "40-49",
+            "payeMode": "split",
+            "srcopEur": "44000",
+            "contribEur": "6001"
+          },
+          240020
+        ]
+      }
+    }
+  }
+}

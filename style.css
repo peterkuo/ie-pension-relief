@@ -831,6 +831,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 @page { size: A4; margin: 14mm 16mm; }
 @media print {
+  [hidden] { display: none !important; }
   body { padding: 0; background: #ffffff; display: block; }
   .app-header, .tabs, .mobile-live-bar, #panelInputs, .action-row, dialog, #toast { display: none !important; }
   .workspace { display: block; }
@@ -840,3 +841,5 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
   .print-header p { margin: 2px 0 0; font-size: 0.85rem; color: #526158; }
   .card { border-color: #c9c6bc; margin-bottom: 12px; break-inside: avoid; }
 }
+
+[data-preset][aria-pressed="true"]::before { content: "✓ "; }

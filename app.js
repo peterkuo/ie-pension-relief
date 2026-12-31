@@ -114,6 +114,10 @@ function switchTab(next) {
 }
 
 function render() {
+  for (const btn of document.querySelectorAll('[data-preset]')) {
+    const sample = PRESETS[btn.dataset.preset];
+    btn.setAttribute('aria-pressed', String(!!sample && Object.entries(sample).every(([k, v]) => state[k] === v)));
+  }
   const t = messages.en;
   const res = evaluatePension(state, Date.now());
   state = res.config;

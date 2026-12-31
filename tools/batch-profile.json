@@ -1,0 +1,54 @@
+{
+  "version": "1.0.0",
+  "sourceVersion": "calculator-kit-1.1.0",
+  "shared": [
+    "calc-kit.js",
+    "tools/calculator-kit/calc-kit.css",
+    "tools/calculator-kit/runtime/json-schema-check.mjs",
+    "tools/calculator-kit/runtime/numeric.mjs",
+    "tools/calculator-kit/runtime/calendar.mjs",
+    "tools/calculator-kit/runtime/guardrails.mjs",
+    "tools/calculator-kit/runtime/primitives.mjs",
+    "tools/calculator-kit/runtime/validate.mjs",
+    "tools/calculator-kit/runtime/engine.mjs",
+    "tools/calculator-kit/runtime/runtime-ui.mjs"
+  ],
+  "artifacts": [
+    "calc-descriptor.js",
+    "tools/calculator-kit/descriptor.json",
+    "tools/calculator-kit/calculator-kit.lock.json",
+    "tools/oracles/index.json"
+  ],
+  "checks": {
+    "amountInput": {
+      "kind": "amount",
+      "basis": "IE-PENSION-AMOUNT-001: EUR monetary inputs up to 1,000,000.00 in exact euro cents",
+      "regional": true
+    },
+    "salaryEurField": {
+      "kind": "field",
+      "basis": "IE-PENSION-FIELD-SALARY-001: Invalid salary retracts maxReliefCents and recovers cleanly",
+      "regional": true
+    },
+    "contribEurField": {
+      "kind": "field",
+      "basis": "IE-PENSION-FIELD-CONTRIB-001: Invalid contribution retracts taxSavedCents and recovers cleanly",
+      "regional": true
+    },
+    "earningsCapBoundary": {
+      "kind": "boundary",
+      "basis": "IE-TCA1997-CAP-115K: Annual earnings capped at EUR 115,000 for age-related limits",
+      "regional": true
+    },
+    "ageBracketBoundary": {
+      "kind": "boundary",
+      "basis": "IE-TCA1997-AGE-LIMITS: Age brackets transition from 15% (<30) to 20% (30-39) to 25% (40-49)",
+      "regional": true
+    },
+    "srcopSplitBoundary": {
+      "kind": "boundary",
+      "basis": "IE-PAYE-SRCOP-SPLIT: Contributions crossing EUR 44,000 SRCOP drop from 40% to 20% relief",
+      "regional": true
+    }
+  }
+}

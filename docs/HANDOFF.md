@@ -5,7 +5,21 @@
 - **Slug / Repo**：`ie-pension-relief` / `peterkuo/ie-pension-relief`（**待 GH 發布員統一建倉、推送、啟用 Pages 與投遞 directory-queue**）
 - **地區分類**：**(A) 類硬法規／硬格式地區限定 App**，ISO 3166-1 alpha-2 地區代碼：**`IE`**（`index.html` 標註 `data-region="IE"`）。
 - **語系政策（R127）**：Beta 期產品內文 UI 為單語 `[en]`，已省略 `#language` 維持手機 `390×844` 頂列單行 `44px`（`≤ 56px`）；`tools/directory-names.json` 已填齊全 18 語系簡短在地名稱並標明愛爾蘭地區（轉正式版摘 `Beta` 前須補齊 18 語系 UI 與 Persona QA）。
-- **目前版本**：`v001 · Beta`（`version.js` 為 `v001`，頁首低調純文字顯示 `v001 · Beta by TaiOne`）。
+- **目前版本**：`v002 · Beta`（`version.js` 為 `v002`，頁首低調純文字顯示 `v002 · Beta by TaiOne`；已將 `v001` 歸檔至 `history/v001.html`）。
+
+## A 軌 `calculator-kit` 同位取代紀錄（2027-01-01，v002）
+- **換代架構**：保留既有高分精品 UI 與 `ie-pension-relief.state.v1` 儲存鍵，將核心精算引擎改為單引擎 `calculator-kit`（`tools/calculator-kit/descriptor.json` → 編譯 `calc-kit.js` / `calc-descriptor.js` / `calculator-kit.lock.json` / `tools/calculator-kit/runtime/*.mjs` / `tools/batch-profile.json` / `tools/batch-probes.mjs`），`calc.js` 退居薄包裝相容層（零重複法定公式；新增 `evaluateStrict()` 供嚴格拒算）。
+- **Parity Matrix（零功能閹割）**：
+  - `preserved`：6 段年齡級距上限（15%–40%）、€115,000 薪資天花板、PAYE `40% / 20% / SRCOP Split`（€44k/€53k/自訂）、YTD 扣除、雇主提撥隔離、月度攤算、6 列級距對照表、Copy summary、Print / A4、Reset + Undo、Help `?`（含 `#share` 與 `#moreApps`）、`LAW_META` 與 `Date.UTC()` `reviewDue` 黃色警示條（維持開放試算）、`ie-pension-relief.state.v1` 儲存鍵。
+  - `improved`：保留並整合未提交之 `v002` 本機候選增量 `IE-PENSION-RELIEF-P3-001`（`[data-preset][aria-pressed="true"]::before { content: "✓ "; }`），並於 `descriptor.json` / `oracles/index.json` 新增 11 筆獨立 Oracle（涵蓋 `LAW-SPEC.md` 5 筆 Spot Checks 與邊界／捨入／YTD 超限案例）。
+  - `corrected`：修復 `@media print` 漏補 `[hidden] { display: none !important; }` 之 R202 警示（防止 `#excessBanner[hidden]`、`#reviewWarning[hidden]` 在列印時外洩）。
+- **三方對拍與硬防線驗收（全綠）**：
+  - 三方對拍（舊 `calc.js` × 新單引擎 × 11 獨立 Oracle）：**1,501 / 1,501 matched**、`0 regressions`、`0 bothWrong`、`0 unresolved`、`9,006 invariant checks PASS`、突變測試 **5/5 killed**、雇主提撥不變量變形測試 **100/100 PASS**、儲存鍵升級/編輯/回退/重升演練 **PASS**。
+  - `node --test tools/verify.mjs`：**21/21 PASS**（含既有 20 項＋新增單引擎 Oracle / 嚴格拒算 / 儲存鍵連貫 / R202 守護測試）。
+  - `node tools/verify-calc-app.mjs ie-pension-relief --require-law-spec --smoke`：`ok: true`（`oracleCount: 11`、`r230Checks: 6`、`stability-lint --strict` **0 error / 0 warn**、`stability-smoke` **8/8 gates**）。
+  - 真實 CDP 5 視窗截圖（桌機 `1280×800`、手機 `390×844`、橫向 `844×390`、離線 `offline.html`、`@media print` A4）：5/5 `overflow: false`，評審團 2.1 目視自評 **96 / 100（0 P0 / 0 P1）**。
+- **法規年窗與 `LAW-SPEC.md` 對帳註記**：
+  - `docs/LAW-SPEC.md`（`R0-VERIFIED`）為 2026 制度年度（€115,000 天花板、15%–40% 年齡上限、20%/40% PAYE，`reviewDue: 2027-01-15`）；依「架構換代與法規跨年分離」原則，`descriptor.json` / `LAW_META` 暫保留既有 `taxYear: '2025-2026'`、`effectiveFrom: '2025-01-01'`、`reviewDue: '2027-01-01'`（不因換代自動順延覆核日）。跨年正式換新年度 `LAW_META`（例如 `2026` / `2027`）須另案核實最新 Revenue 公告後更新。
 
 ## 核心功能與合規架構
 - **精算引擎（`calc.js`）**：
@@ -52,10 +66,10 @@
 - **vi**: Tính ngoại tuyến hạn mức giảm thuế lương hưu theo độ tuổi tại Ireland (15%–40%, trần €115.000) và thuế PAYE tiết kiệm.
 - **th**: คำนวณเพดานลดหย่อนภาษีบำนาญตามช่วงอายุของไอร์แลนด์ (15%–40% เพดานรายได้ €115,000) และภาษีที่ประหยัดได้แบบออฟไลน์
 
-## GitHub 發布紀錄（GH 發布員）
-- **發布時間**：2026-12-27T14:44:20.382Z
+## GitHub 發布紀錄（v002 A 軌同位取代）
 - **GitHub 儲存庫**：https://github.com/peterkuo/ie-pension-relief（Public，分支 `main`）
 - **Pages 來源**：`main` 根目錄（`/`）
 - **正式網址**：https://peterkuo.github.io/ie-pension-relief/
-- **發布版號**：v001
-- **公關佇列**：已透過 `publish-app.mjs ie-pension-relief --sync --queue` 投遞至 `webApps` 待合批收錄。
+- **發布版號**：`v002 · Beta`（已從 `origin/main` `4e1f6b8` 歸檔 `v001` 至 `history/v001.html`）
+- **先前紀錄**：`v001` 於 `2026-12-27T14:44:20.382Z` 由 GH 發布員首次發布。
+- **本次狀態**：已完成 `v002` `git commit & push` 並透過 `publish-app.mjs ie-pension-relief --sync --queue` 投遞至 `directory-queue`（待 `webApps` 合批收錄）。

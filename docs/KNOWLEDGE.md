@@ -1,6 +1,6 @@
 # ie-pension-relief 專案知識庫
 
-> 最後壓縮日期：2026-12-27
+> 最後壓縮日期：2027-01-01
 > 本檔為 `ie-pension-relief` 專案專屬知識（純標準 Markdown、隨專案 Git 保存，換任何 AI 皆可無痛接手）。完整規則見 `../webapp-kit/docs/KNOWLEDGE.md`。
 
 ## ⚠️ 待裁決衝突／待確認是否過時
@@ -32,6 +32,8 @@
 - `2026-12-27`｜手機計算頁吸頂 `#mobileLiveBar`｜手機填表時往下滑也能即時看見 Max Cap / Tax Saved / Net Cost，切入 `Summary & A4` 分頁時自動隱藏避免與 Hero 卡片重複占位。
 
 ### 踩坑與解法（防重踩）
+- `2027-01-01`｜A 軌 `calculator-kit` 換代 × `normalizeConfig` 雙軌邊界｜`calculator-kit` 引擎層嚴格拒算（`""`/`-1`/`1.234`/超上限回 `actionsAllowed: false`），而舊 UI 層期待寬容正規化與 €0 顯示。透過 `calc.js` 保留 `evaluatePension()` 轉接 `normalizeConfig` → `engine.evaluate()`，並新增 `evaluateStrict()` 供 R230/Oracle 驗證，做到單引擎零重複公式且零 UI 退步；同時 `descriptor.json` 的 DAG 節點皆為拓樸全求值（非 lazy），比率節點須先用 `logic.if(hasDenom, denom, 1)` 防範 `division-by-zero`。
+- `2027-01-01`｜R202 列印 `[hidden]` 外洩防線｜`@media screen { [hidden] { display: none !important; } }` 無法保護列印；須於 `@media print` 內補上 `[hidden] { display: none !important; }`（置於 `#panelSummary` 顯示規則前），同時避免 `#panelSummary` 掛 `hidden` 屬性。
 - `2026-12-27`｜R105 與 `@media print` 衝突｜將 `[hidden] { display: none !important; }` 包入 `@media screen`（R161），使手機任一分頁按列印都能直出完整 `#panelSummary` A4 表單。
 - `2026-12-27`｜`file://` 離線複製失敗｜`navigator.clipboard.writeText()` 在雙擊本機 `offline.html` 時常因權限被拒，`copyText()` 必備 hidden `<textarea>` + `document.execCommand('copy')` 回退以過 `stability-lint` R151/R189。
 

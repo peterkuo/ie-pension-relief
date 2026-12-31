@@ -1,36 +1,59 @@
 'use strict';
 
-// Ireland Revenue age-related pension contribution tax relief engine (2025–2026).
-// Covers Occupational Pension Schemes, PRSAs, AVCs, and RACs.
-// All monetary math is performed in integer euro cents to eliminate rounding drift.
-// Date checks use Date.UTC() to avoid DST boundary off-by-one errors.
+// Ireland Revenue age-related pension contribution tax relief engine (2025-2026).
+// Single-engine adapter powered by calculator-kit (calc-kit.js + calc-descriptor.js).
+// Zero duplicate statutory formulas: all monetary math runs in BigInt integer euro cents
+// inside the locked deterministic DAG engine. Date checks use Date.UTC() to avoid DST drift.
+
+const _ck = (typeof module !== 'undefined' && module.exports)
+  ? require('./calc-kit.js')
+  : (typeof globalThis !== 'undefined' ? globalThis.CalculatorKit : null);
+const _desc = (typeof module !== 'undefined' && module.exports)
+  ? require('./calc-descriptor.js')
+  : (typeof globalThis !== 'undefined' ? globalThis.CalculatorDescriptor : null);
+
+if (!_ck || !_desc) {
+  throw new Error('ie-pension-relief: calc-kit.js and calc-descriptor.js must be loaded before calc.js');
+}
+
+const _engine = _ck.createCalculatorEngine(_desc);
+const _params = _desc.params[_desc.ruleSets[0].paramsRef];
 
 const LAW_META = Object.freeze({
-  region: 'IE',
-  taxYear: '2025-2026',
-  effectiveFrom: '2025-01-01',
-  reviewDue: '2027-01-01',
-  authority: 'Revenue Commissioners (Ireland)',
-  officialUrl: 'https://www.revenue.ie/en/jobs-and-pensions/pension-relief/tax-relief-for-pension-contributions.aspx'
+  region: _desc.LAW_META.region,
+  taxYear: _desc.LAW_META.taxYear,
+  effectiveFrom: _desc.LAW_META.effectiveFrom,
+  reviewDue: _desc.LAW_META.reviewDue,
+  authority: _desc.LAW_META.authority,
+  officialUrl: _desc.LAW_META.officialUrl
 });
 
-const EARNINGS_CAP_EUR = 115_000;
-const EARNINGS_CAP_CENTS = EARNINGS_CAP_EUR * 100;
-const MAX_EUR = 1_000_000;
-const MAX_CENTS = MAX_EUR * 100;
+const EARNINGS_CAP_CENTS = Number(_params.earningsCapCents);
+const EARNINGS_CAP_EUR = EARNINGS_CAP_CENTS / 100;
+const MAX_CENTS = Number(_params.maxMoneyCents);
+const MAX_EUR = MAX_CENTS / 100;
 const DEFAULT_SRCOP_SINGLE_EUR = 44_000;
 const DEFAULT_SRCOP_MARRIED_ONE_EUR = 53_000;
 
 const AGE_BRACKETS = Object.freeze([
-  Object.freeze({ id: 'u30', label: 'Under 30', shortLabel: '< 30', ratePct: 15 }),
-  Object.freeze({ id: '30-39', label: '30 – 39', shortLabel: '30–39', ratePct: 20 }),
-  Object.freeze({ id: '40-49', label: '40 – 49', shortLabel: '40–49', ratePct: 25 }),
-  Object.freeze({ id: '50-54', label: '50 – 54', shortLabel: '50–54', ratePct: 30 }),
-  Object.freeze({ id: '55-59', label: '55 – 59', shortLabel: '55–59', ratePct: 35 }),
-  Object.freeze({ id: '60p', label: '60 or over', shortLabel: '60+', ratePct: 40 })
+  Object.freeze({ id: 'u30', label: 'Under 30', shortLabel: '< 30', ratePct: Number(_params.ageRates.u30.ratePct) }),
+  Object.freeze({ id: '30-39', label: '30 – 39', shortLabel: '30–39', ratePct: Number(_params.ageRates['30-39'].ratePct) }),
+  Object.freeze({ id: '40-49', label: '40 – 49', shortLabel: '40–49', ratePct: Number(_params.ageRates['40-49'].ratePct) }),
+  Object.freeze({ id: '50-54', label: '50 – 54', shortLabel: '50–54', ratePct: Number(_params.ageRates['50-54'].ratePct) }),
+  Object.freeze({ id: '55-59', label: '55 – 59', shortLabel: '55–59', ratePct: Number(_params.ageRates['55-59'].ratePct) }),
+  Object.freeze({ id: '60p', label: '60 or over', shortLabel: '60+', ratePct: Number(_params.ageRates['60p'].ratePct) })
 ]);
 
 const PAYE_MODES = Object.freeze(['40', '20', 'split']);
+
+const BRACKET_OUTPUT_KEYS = Object.freeze({
+  u30: ['limitU30Cents', 'maxCapU30Cents'],
+  '30-39': ['limit3039Cents', 'maxCap3039Cents'],
+  '40-49': ['limit4049Cents', 'maxCap4049Cents'],
+  '50-54': ['limit5054Cents', 'maxCap5054Cents'],
+  '55-59': ['limit5559Cents', 'maxCap5559Cents'],
+  '60p': ['limit60pCents', 'maxCap60pCents']
+});
 
 function parseUtcDate(isoDate) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || '').trim());
@@ -64,6 +87,14 @@ function toCents(eurInput, fallbackEur = 0, maxCents = MAX_CENTS) {
   return Math.min(maxCents, Math.max(0, Math.round(n * 100)));
 }
 
+function centsToDecimalStr(cents) {
+  const safe = Math.max(0, Math.round(cents));
+  const whole = Math.floor(safe / 100);
+  const frac = safe % 100;
+  if (frac === 0) return String(whole);
+  return `${whole}.${String(frac).padStart(2, '0')}`;
+}
+
 function getAgeBracket(id) {
   return AGE_BRACKETS.find(b => b.id === id) || AGE_BRACKETS[1];
 }
@@ -88,65 +119,54 @@ function normalizeConfig(input = {}) {
   };
 }
 
+function evaluateStrict(input = {}, options = {}) {
+  const evalDate = options.evaluationDate !== undefined ? options.evaluationDate : LAW_META.effectiveFrom;
+  return _engine.evaluate(input, { evaluationDate: evalDate });
+}
+
 function evaluatePension(input = {}, nowMs = Date.now()) {
   const cfg = normalizeConfig(input);
   const bracket = getAgeBracket(cfg.ageBracket);
-  const salaryCents = Math.round(cfg.salaryEur * 100);
-  const srcopCents = Math.round(cfg.srcopEur * 100);
-  const plannedCents = Math.round(cfg.contribEur * 100);
-  const ytdPaidCents = Math.round(cfg.ytdPaidEur * 100);
-  const employerCents = Math.round(cfg.employerEur * 100);
 
-  const cappedEarningsCents = Math.min(salaryCents, EARNINGS_CAP_CENTS);
-  const isEarningsCapped = salaryCents > EARNINGS_CAP_CENTS;
+  const engineInput = {
+    salaryEur: centsToDecimalStr(Math.round(cfg.salaryEur * 100)),
+    ageBracket: cfg.ageBracket,
+    payeMode: cfg.payeMode,
+    srcopEur: centsToDecimalStr(Math.round(cfg.srcopEur * 100)),
+    contribEur: centsToDecimalStr(Math.round(cfg.contribEur * 100)),
+    ytdPaidEur: centsToDecimalStr(Math.round(cfg.ytdPaidEur * 100)),
+    employerEur: centsToDecimalStr(Math.round(cfg.employerEur * 100))
+  };
 
-  const maxReliefCents = Math.round((cappedEarningsCents * bracket.ratePct) / 100);
-  const remainingCapBeforePlannedCents = Math.max(0, maxReliefCents - ytdPaidCents);
-  const totalPersonalCents = ytdPaidCents + plannedCents;
-  const relievablePlannedCents = Math.min(plannedCents, remainingCapBeforePlannedCents);
-  const excessCents = plannedCents - relievablePlannedCents;
-  const headroomAfterPlannedCents = Math.max(0, maxReliefCents - totalPersonalCents);
-  const isOverCap = totalPersonalCents > maxReliefCents;
-
-  let band40RelievedCents = 0;
-  let band20RelievedCents = 0;
-  let taxSavedCents = 0;
-
-  if (cfg.payeMode === '40') {
-    band40RelievedCents = relievablePlannedCents;
-    taxSavedCents = Math.round((band40RelievedCents * 40) / 100);
-  } else if (cfg.payeMode === '20') {
-    band20RelievedCents = relievablePlannedCents;
-    taxSavedCents = Math.round((band20RelievedCents * 20) / 100);
-  } else {
-    const remainingHigherBandCents = Math.max(0, salaryCents - srcopCents - ytdPaidCents);
-    band40RelievedCents = Math.min(relievablePlannedCents, remainingHigherBandCents);
-    band20RelievedCents = relievablePlannedCents - band40RelievedCents;
-    const tax40Cents = Math.round((band40RelievedCents * 40) / 100);
-    const tax20Cents = Math.round((band20RelievedCents * 20) / 100);
-    taxSavedCents = tax40Cents + tax20Cents;
+  const res = _engine.evaluate(engineInput, { evaluationDate: LAW_META.effectiveFrom });
+  if (!res || !res.actionsAllowed || !res.snapshot) {
+    throw new Error('ie-pension-relief engine evaluation failed: ' + (res?.reason || 'unknown'));
   }
 
-  const netCostCents = plannedCents - taxSavedCents;
-  const monthlyGrossCents = Math.round(plannedCents / 12);
-  const monthlyTaxSavedCents = Math.round(taxSavedCents / 12);
-  const monthlyNetCostCents = monthlyGrossCents - monthlyTaxSavedCents;
+  const out = res.snapshot.outputs;
+  const num = key => Number(out[key]);
+
+  const salaryCents = num('salaryCents');
+  const plannedCents = num('plannedCents');
+  const taxSavedCents = num('taxSavedCents');
+  const maxReliefCents = num('maxReliefCents');
+  const totalPersonalCents = num('totalPersonalCents');
 
   const effectiveReliefPct = plannedCents > 0 ? (taxSavedCents / plannedCents) * 100 : 0;
   const plannedPctOfSalary = salaryCents > 0 ? (plannedCents / salaryCents) * 100 : 0;
-  const capUtilizationPct = maxReliefCents > 0 ? Math.min(100, (totalPersonalCents / maxReliefCents) * 100) : (totalPersonalCents > 0 ? 100 : 0);
-  const totalIntoPensionCents = totalPersonalCents + employerCents;
+  const capUtilizationPct = maxReliefCents > 0
+    ? Math.min(100, (totalPersonalCents / maxReliefCents) * 100)
+    : (totalPersonalCents > 0 ? 100 : 0);
 
   const bracketsComparison = AGE_BRACKETS.map(b => {
-    const limitAtSalaryCents = Math.round((cappedEarningsCents * b.ratePct) / 100);
-    const maxAtCapCents = Math.round((EARNINGS_CAP_CENTS * b.ratePct) / 100);
+    const [limKey, maxKey] = BRACKET_OUTPUT_KEYS[b.id];
     return {
       id: b.id,
       label: b.label,
       shortLabel: b.shortLabel,
       ratePct: b.ratePct,
-      limitAtSalaryCents,
-      maxAtCapCents,
+      limitAtSalaryCents: num(limKey),
+      maxAtCapCents: num(maxKey),
       isCurrent: b.id === bracket.id
     };
   });
@@ -155,33 +175,35 @@ function evaluatePension(input = {}, nowMs = Date.now()) {
     config: cfg,
     bracket,
     salaryCents,
-    cappedEarningsCents,
-    isEarningsCapped,
+    cappedEarningsCents: num('cappedEarningsCents'),
+    isEarningsCapped: Boolean(out.isEarningsCapped),
     earningsCapCents: EARNINGS_CAP_CENTS,
     maxReliefCents,
-    ytdPaidCents,
+    ytdPaidCents: num('ytdPaidCents'),
     plannedCents,
-    employerCents,
+    employerCents: num('employerCents'),
     totalPersonalCents,
-    remainingCapBeforePlannedCents,
-    relievablePlannedCents,
-    excessCents,
-    headroomAfterPlannedCents,
-    isOverCap,
-    band40RelievedCents,
-    band20RelievedCents,
+    remainingCapBeforePlannedCents: num('remainingCapBeforePlannedCents'),
+    relievablePlannedCents: num('relievablePlannedCents'),
+    excessCents: num('excessCents'),
+    headroomAfterPlannedCents: num('headroomAfterPlannedCents'),
+    isOverCap: Boolean(out.isOverCap),
+    band40RelievedCents: num('band40RelievedCents'),
+    band20RelievedCents: num('band20RelievedCents'),
     taxSavedCents,
-    netCostCents,
-    monthlyGrossCents,
-    monthlyTaxSavedCents,
-    monthlyNetCostCents,
+    netCostCents: num('netCostCents'),
+    monthlyGrossCents: num('monthlyGrossCents'),
+    monthlyTaxSavedCents: num('monthlyTaxSavedCents'),
+    monthlyNetCostCents: num('monthlyNetCostCents'),
     effectiveReliefPct,
     plannedPctOfSalary,
     capUtilizationPct,
-    totalIntoPensionCents,
+    totalIntoPensionCents: num('totalIntoPensionCents'),
     bracketsComparison,
     reviewExpired: isReviewDueExpired(nowMs),
-    deadlineInfo: getTaxYearDeadlineInfo(nowMs)
+    deadlineInfo: getTaxYearDeadlineInfo(nowMs),
+    engineVersion: _ck.ENGINE_VERSION,
+    ruleSetId: res.snapshot.ruleSetId
   };
 }
 
@@ -202,6 +224,7 @@ if (typeof module !== 'undefined') {
     toCents,
     getAgeBracket,
     normalizeConfig,
+    evaluateStrict,
     evaluatePension
   };
 }
